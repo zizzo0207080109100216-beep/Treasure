@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>AEDトレジャーハント</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    background: #f2f2f2;
+    text-align: center;
+    margin: 0;
+    padding: 20px;
+  }
+  .container {
+    width: 480px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 12px;
+    padding: 15px;
+    box-shadow: 0 0 10px rgba(0,0,0,0.2);
+  }
+  h1 { margin: 10px 0; }
+  #info { font-size: 16px; margin: 10px 0; }
+  #game-area {
+    width: 100%;
+    height: 300px;
+    background: #d1ecf1;
+    border: 2px solid #333;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+  .word {
+    width: 60px;
+    height: 40px;
+    background: #ff6666;
+    color: white;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    position: absolute;
+    cursor: pointer;
+    font-size: 18px;
+  }
+  .aed-icon {
+    width: 50px;
+    height: 50px;
+    position: absolute;
+    cursor: pointer;
+  }
+  .plus-one {
+    position: absolute;
+    color: green;
+    font-weight: bold;
+    font-size: 20px;
+    opacity: 1;
+    animation: floatUp 0.8s forwards;
+    pointer-events: none;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0); opacity: 1; }
+    100% { transform: translateY(-40px); opacity: 0; }
+  }
+  button {
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    background: #ff6666;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    margin-top: 10px;
+  }
+  #result, #highscore {
+    font-size: 18px;
+    font-weight: bold;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AEDトレジャーハント</h1>
+  <div id="info">
+    ⏱ 残り: <span id="time">30</span>s ｜ 🏆 スコア: <span id="score">0</span>
+  </div>
+  <div id="game-area"></div>
+  <button id="start">スタート</button>
+  <div id="result"></div>
+  <div id="highscore">ハイスコア: <span id="best">0</span></div>
+</div>
+
+<script>
+const gameArea = document.getElementById('game-area');
+const timeDisplay = document.getElementById('time');
+const scoreDisplay = document.getElementById('score');
+const startBtn = document.getElementById('start');
+const result = document.getElementById('result');
+const bestDisplay = document.getElementById('best');
+
+const words = ['LED','ABC','AIR'];
+let score = 0;
+let timeLeft = 30;
+let timer;
+let wordInterval;
+let gameActive = false;
+let highScore = localStorage.getItem('aed_highscore') || 0;
+bestDisplay.textContent = highScore;
+
+function showPlusOne(x, y) {
+  const plus = document.createElement('div');
+  plus.className = 'plus-one';
+  plus.textContent = '+1';
+  plus.style.left = x + 'px';
+  plus.style.top = y + 'px';
+  gameArea.appendChild(plus);
+  setTimeout(() => gameArea.removeChild(plus), 800);
+}
+
+function createWord() {
+  let isAED = Math.random() < 0.3; // 30%の確率でAED
+  if (isAED) {
+    // AEDアイコン（取っ手付き）
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class","aed-icon");
+    svg.setAttribute("viewBox","0 0 64 64");
+    svg.innerHTML = `
+      <!-- 取っ手 -->
+      <rect x="20" y="0" width="24" height="8" rx="2" ry="2" fill="#333"/>
+      <!-- 本体 -->
+      <rect x="0" y="8" width="64" height="56" rx="8" ry="8" fill="#ff0000"/>
+      <!-- AED文字 -->
+      <text x="32" y="38" font-size="24" fill="white" text-anchor="middle" font-family="Arial" font-weight="bold">AED</text>
+    `;
+    const areaWidth = gameArea.clientWidth - 50;
+    const areaHeight = gameArea.clientHeight - 50;
+    const x = Math.random() * areaWidth;
+    const y = Math.random() * areaHeight;
+    svg.style.left = x + 'px';
+    svg.style.top = y + 'px';
+
+    svg.addEventListener('click', () => {
+      if (!gameActive) return;
+      score++;
+      scoreDisplay.textContent = score;
+      showPlusOne(x, y);
+      if (gameArea.contains(svg)) gameArea.removeChild(svg);
+    });
+
+    gameArea.appendChild(svg);
+    setTimeout(() => { if (gameArea.contains(svg)) gameArea.removeChild(svg); }, 3000);
+
+  } else {
+    // 通常ワード
+    const wordDiv = document.createElement('div');
+    wordDiv.className = 'word';
+    const text = words[Math.floor(Math.random() * words.length)];
+    wordDiv.textContent = text;
+
+    const areaWidth = gameArea.clientWidth - 60;
+    const areaHeight = gameArea.clientHeight - 40;
+    wordDiv.style.left = Math.random() * areaWidth + 'px';
+    wordDiv.style.top = Math.random() * areaHeight + 'px';
+
+    wordDiv.onclick = () => {
+      if (!gameActive) return;
+      score--;
+      scoreDisplay.textContent = score;
+      if (gameArea.contains(wordDiv)) gameArea.removeChild(wordDiv);
+    };
+
+    gameArea.appendChild(wordDiv);
+    setTimeout(() => { if (gameArea.contains(wordDiv)) gameArea.removeChild(wordDiv); }, 3000);
+  }
+}
+
+function startGame() {
+  if (gameActive) return;
+  clearInterval(timer);
+  clearInterval(wordInterval);
+  gameArea.innerHTML = '';
+  score = 0;
+  timeLeft = 30;
+  scoreDisplay.textContent = score;
+  timeDisplay.textContent = timeLeft;
+  result.textContent = '';
+  gameActive = true;
+
+  timer = setInterval(() => {
+    timeLeft--;
+    timeDisplay.textContent = timeLeft;
+    if (timeLeft <= 0) endGame();
+  }, 1000);
+
+  wordInterval = setInterval(createWord, 800);
+}
+
+function endGame() {
+  clearInterval(timer);
+  clearInterval(wordInterval);
+  gameActive = false;
+  result.textContent = `ゲーム終了！あなたのスコアは ${score} です。`;
+  if (score > highScore) {
+    highScore = score;
+    localStorage.setItem('aed_highscore', highScore);
+    bestDisplay.textContent = highScore;
+    result.textContent += ' 🎉 ハイスコア更新！';
+  }
+}
+
+startBtn.addEventListener('click', startGame);
+</script>
+</body>
+</html>
